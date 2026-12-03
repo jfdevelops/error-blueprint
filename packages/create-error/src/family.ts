@@ -1,64 +1,33 @@
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 
 import type {
-  BlueprintContext,
-  BlueprintErrorTemplate,
   CreateErrorConfig,
-  ErrorFamilyFactory,
   ImplementOptions,
   InvariantInput,
 } from './types.js';
 
 type RuntimeImplementation = (argument: unknown) => string;
 
-type ErrorConfigBody<
-  Schema extends StandardSchemaV1,
-  DataConfig extends CreateErrorConfig<Schema>['data'],
-  MessageCallback extends CreateErrorConfig<Schema>['message'],
-> = {
-  data: DataConfig;
-  message: MessageCallback;
-};
+/** A concrete definition after an adapter removes its own fields. */
+export interface PreparedDefinition {
+  /** The value passed to the definition schema. */
+  definition: unknown;
 
-type ErrorConfigWithProperties<
-  Schema extends StandardSchemaV1,
-  DataConfig extends CreateErrorConfig<Schema>['data'],
-  MessageCallback extends CreateErrorConfig<Schema>['message'],
-  Properties extends object,
-> = ErrorConfigBody<Schema, DataConfig, MessageCallback> & {
-  properties(context: BlueprintContext<Schema>): Properties;
-};
+  /** The class name used when the consumer does not supply one. */
+  name?: string;
 
-type ErrorConfigWithoutProperties<
-  Schema extends StandardSchemaV1,
-  DataConfig extends CreateErrorConfig<Schema>['data'],
-  MessageCallback extends CreateErrorConfig<Schema>['message'],
-> = ErrorConfigBody<Schema, DataConfig, MessageCallback> & {
-  properties?: never;
-};
+  /** Fixed properties assigned to every instance of the concrete class. */
+  properties: Record<string, unknown>;
+}
 
-type ExactCreateErrorConfig<
-  Schema extends StandardSchemaV1,
-  Config extends object,
-> = {
-  definition: Schema;
-} & Config &
-  (StandardSchemaV1.InferOutput<Schema> extends object
-    ? unknown
-    : { definition: never });
+/** Customizes the family runtime for another error ecosystem. */
+export interface ErrorFamilyAdapter {
+  BaseError?: new (message: string, options?: ErrorOptions) => Error;
+  reservedProperties?: Iterable<PropertyKey>;
+  prepareDefinition?(definition: unknown): PreparedDefinition;
+}
 
-type SerializedCreateErrorConfig<
-  Schema extends StandardSchemaV1,
-  Config extends object,
-  Json,
-> = ExactCreateErrorConfig<
-  Schema,
-  Config & {
-    toJSON(error: BlueprintErrorTemplate<NoInfer<Config>>): Json;
-  }
->;
-
-const protectedPropertyNames = new Set([
+const protectedPropertyNames: ReadonlySet<PropertyKey> = new Set([
   'name',
   'message',
   'stack',
@@ -67,7 +36,7 @@ const protectedPropertyNames = new Set([
   'prototype',
 ]);
 
-function isObjectLike(value: unknown): value is object {
+export function isObjectLike(value: unknown): value is object {
   return (
     value !== null && (typeof value === 'object' || typeof value === 'function')
   );
@@ -125,7 +94,10 @@ function validateCallback(value: unknown, subject: string, optional = false) {
   }
 }
 
-function validateBlueprint(config: CreateErrorConfig<StandardSchemaV1>) {
+function validateBlueprint(
+  config: CreateErrorConfig<StandardSchemaV1>,
+  reservedProperties: ReadonlySet<PropertyKey>,
+) {
   validateStandardSchema(config.definition, 'definition');
 
   if (!isObjectLike(config.data)) {
@@ -144,7 +116,7 @@ function validateBlueprint(config: CreateErrorConfig<StandardSchemaV1>) {
     throw new TypeError('data.property must be a non-empty string');
   }
 
-  if (protectedPropertyNames.has(config.data.property)) {
+  if (reservedProperties.has(config.data.property)) {
     throw new TypeError(
       `data.property cannot overwrite protected property "${config.data.property}"`,
     );
@@ -203,10 +175,13 @@ function assignProperties(
   properties: object,
   dataProperty: string,
   data: unknown,
+  reservedProperties: ReadonlySet<PropertyKey>,
 ) {
   for (const key of Reflect.ownKeys(properties)) {
-    if (typeof key === 'string' && protectedPropertyNames.has(key)) {
-      throw new TypeError(`Cannot overwrite protected error property "${key}"`);
+    if (reservedProperties.has(key)) {
+      throw new TypeError(
+        `Cannot overwrite protected error property "${String(key)}"`,
+      );
     }
 
     const descriptor = Object.getOwnPropertyDescriptor(properties, key);
@@ -226,7 +201,7 @@ function assignProperties(
   }
 }
 
-function throwUnless<Input>(
+export function throwUnless<Input>(
   ErrorClass: new (input: Input, options?: ErrorOptions) => Error,
   condition: unknown,
   input: InvariantInput<Input>,
@@ -242,153 +217,20 @@ function throwUnless<Input>(
   throw new ErrorClass(resolvedInput, options);
 }
 
-/**
- * Throws `ErrorClass` when `condition` is falsy.
- *
- * Works like the static `ErrorClass.invariant`, but can also be used with
- * classes stored in a `const`, where TypeScript does not allow assertion
- * methods. A function can be supplied as `input` to avoid constructing error
- * data unless the invariant fails.
- *
- * @example
- * ```ts
- * const MissingUserError = createRequestError({ code: 'missingUser' })
- *   .implement(({ code }) => `${code}: user was not found`);
- *
- * invariant(MissingUserError, user, () => ({ userId }));
- *
- * user.id; // narrowed to the truthy branch
- * ```
- */
-export function invariant<Condition, Input>(
-  ErrorClass: new (input: Input, options?: ErrorOptions) => Error,
-  condition: Condition,
-  input: InvariantInput<Input>,
-  options?: ErrorOptions,
-): asserts condition {
-  throwUnless(ErrorClass, condition, input, options);
-}
+/** Creates the untyped runtime shared by every `createError` entry point. */
+export function createErrorFamily(
+  config: CreateErrorConfig<StandardSchemaV1>,
+  adapter: ErrorFamilyAdapter = {},
+) {
+  const BaseError = adapter.BaseError ?? Error;
+  const reservedProperties = new Set([
+    ...protectedPropertyNames,
+    ...(adapter.reservedProperties ?? []),
+  ]);
 
-/**
- * Creates an error family with additional instance properties and typed JSON
- * serialization.
- *
- * @param config Defines the family, its public properties, and its serialized
- * representation.
- * @returns A callable factory with a shared `.Error` base class.
- *
- * @example
- * ```ts
- * const createApiError = createError({
- *   definition: z.object({ code: z.string() }),
- *   data: {
- *     property: 'context',
- *     resolve: ({ input }) => input,
- *   },
- *   message: ({ data, implementation }) => implementation(data),
- *   properties: ({ definition }) => ({ code: definition.code }),
- *   toJSON: (error) => ({
- *     code: error.code,
- *     context: error.context,
- *     message: error.message,
- *   }),
- * });
- * ```
- */
-export function createError<
-  const Schema extends StandardSchemaV1,
-  const DataConfig extends CreateErrorConfig<Schema>['data'],
-  const MessageCallback extends CreateErrorConfig<Schema>['message'],
-  const Properties extends object,
-  Json,
->(
-  config: SerializedCreateErrorConfig<
-    Schema,
-    ErrorConfigWithProperties<
-      Schema,
-      DataConfig,
-      MessageCallback,
-      Properties
-    >,
-    Json
-  >,
-): ErrorFamilyFactory<Schema, typeof config>;
+  validateBlueprint(config, reservedProperties);
 
-/**
- * Creates an error family with typed JSON serialization and no additional
- * instance properties.
- *
- * @param config Defines the family and its serialized representation.
- * @returns A callable factory with a shared `.Error` base class.
- *
- * @example
- * ```ts
- * const createLogError = createError({
- *   definition: z.object({ code: z.string() }),
- *   data: {
- *     property: 'details',
- *     resolve: ({ input }) => input,
- *   },
- *   message: ({ data, implementation }) => implementation(data),
- *   toJSON: (error) => ({
- *     details: error.details,
- *     message: error.message,
- *   }),
- * });
- * ```
- */
-export function createError<
-  const Schema extends StandardSchemaV1,
-  const DataConfig extends CreateErrorConfig<Schema>['data'],
-  const MessageCallback extends CreateErrorConfig<Schema>['message'],
-  Json,
->(
-  config: SerializedCreateErrorConfig<
-    Schema,
-    ErrorConfigWithoutProperties<Schema, DataConfig, MessageCallback>,
-    Json
-  >,
-): ErrorFamilyFactory<Schema, typeof config>;
-
-/**
- * Creates a configurable family of strongly typed error classes.
- *
- * Callback execution order is `data.resolve`, optional context validation,
- * `message`, then `properties`. Parsed definition output and constructor data
- * are inferred without explicit generic arguments or `as const`.
- *
- * @param config Defines the family's schema, data lifecycle, message, and
- * optional public properties.
- * @returns A callable factory with a shared `.Error` base class.
- *
- * @example
- * ```ts
- * const createRequestError = createError({
- *   definition: z.object({ code: z.string() }),
- *   data: {
- *     property: 'context',
- *     resolve: ({ input }) => input,
- *   },
- *   message: ({ data, implementation }) => implementation(data),
- *   properties: ({ definition }) => ({ code: definition.code }),
- * });
- * ```
- */
-export function createError<
-  const Schema extends StandardSchemaV1,
-  const Config extends Omit<CreateErrorConfig<Schema>, 'definition'>,
->(
-  config: ExactCreateErrorConfig<Schema, Config>,
-): ErrorFamilyFactory<Schema, typeof config>;
-export function createError<
-  const Schema extends StandardSchemaV1,
-  const Config extends Omit<CreateErrorConfig<Schema>, 'definition'>,
->(
-  config: ExactCreateErrorConfig<Schema, Config>,
-): ErrorFamilyFactory<Schema, typeof config> {
-  validateBlueprint(config as CreateErrorConfig<StandardSchemaV1>);
-
-  class FamilyError extends Error {
+  class FamilyError extends BaseError {
     static invariant<Condition, Input>(
       this: new (input: Input, options?: ErrorOptions) => Error,
       condition: Condition,
@@ -417,10 +259,21 @@ export function createError<
     });
   }
 
-  function createDefinition<
-    const Definition extends StandardSchemaV1.InferInput<Schema>,
-  >(definition: Definition) {
-    const parsedDefinition = parseDefinition(config.definition, definition);
+  function createDefinition(input: unknown) {
+    const prepared: PreparedDefinition = adapter.prepareDefinition?.(input) ?? {
+      definition: input,
+      properties: {},
+    };
+    const parsedDefinition = parseDefinition(
+      config.definition,
+      prepared.definition,
+    );
+
+    for (const key of Object.keys(prepared.properties)) {
+      if (key in parsedDefinition) {
+        throw new TypeError(`definition schema cannot produce "${key}"`);
+      }
+    }
 
     function createImplementation(
       implementation: RuntimeImplementation,
@@ -460,6 +313,15 @@ export function createError<
 
           super(message, options);
 
+          for (const [key, value] of Object.entries(prepared.properties)) {
+            Object.defineProperty(this, key, {
+              configurable: true,
+              enumerable: true,
+              value,
+              writable: true,
+            });
+          }
+
           Object.defineProperty(this, config.data.property, {
             configurable: true,
             enumerable: true,
@@ -479,6 +341,7 @@ export function createError<
               properties,
               config.data.property,
               data,
+              reservedProperties,
             );
           }
         }
@@ -488,7 +351,7 @@ export function createError<
       // back to the native "Error" name.
       Object.defineProperty(ImplementedError, 'name', {
         configurable: true,
-        value: name ?? '',
+        value: name ?? prepared.name ?? '',
       });
 
       return ImplementedError;
@@ -525,5 +388,5 @@ export function createError<
   return Object.assign(createDefinition, {
     Error: FamilyError,
     is: (value: unknown) => value instanceof FamilyError,
-  }) as unknown as ErrorFamilyFactory<Schema, typeof config>;
+  });
 }

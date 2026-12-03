@@ -48,16 +48,16 @@ jobs:
           path: test-results.xml
           reporter: java-junit
 
-      - name: Build package
+      - name: Build packages
         run: pnpm run build
 
       # Compile a real consumer against the built declarations and package exports.
-      - name: Typecheck package consumer
+      - name: Typecheck package consumers
         run: pnpm run test:package
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: package-build
-          path: dist
+          path: packages/*/dist
           retention-days: 1

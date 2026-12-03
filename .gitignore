@@ -2,7 +2,7 @@ node_modules/
 dist/
 coverage/
 artifacts/
-test/fixtures/declarations-out/
+packages/*/test/fixtures/declarations-out/
 *.tgz
 *.tsbuildinfo
 .DS_Store
