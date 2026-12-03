@@ -10,13 +10,13 @@ export type TypeSlot<Kind extends string, Payload = never> = {
   };
 };
 
-type DefinitionInput<Schema extends StandardSchemaV1> =
+export type DefinitionInput<Schema extends StandardSchemaV1> =
   StandardSchemaV1.InferInput<Schema>;
 
 type DefinitionOutput<Schema extends StandardSchemaV1> =
   StandardSchemaV1.InferOutput<Schema>;
 
-type ExactDefinition<Input, Definition> = Input extends object
+export type ExactDefinition<Input, Definition> = Input extends object
   ? Definition & Record<Exclude<keyof Definition, keyof Input>, never>
   : Definition;
 
@@ -28,7 +28,7 @@ type DefinitionTemplate<Schema extends StandardSchemaV1> =
       }
     : never;
 
-type ConcreteDefinition<Schema extends StandardSchemaV1> =
+export type ConcreteDefinition<Schema extends StandardSchemaV1> =
   DefinitionOutput<Schema> extends object
     ? {
         readonly [Key in keyof DefinitionOutput<Schema>]: DefinitionOutput<Schema>[Key];
@@ -191,7 +191,7 @@ type InjectedDefinitionKeys<Template> = {
     : never;
 }[keyof Template];
 
-type ConstructorInput<Config, Data> = Data extends
+export type ConstructorInput<Config, Data> = Data extends
   | readonly unknown[]
   | ((...arguments_: never[]) => unknown)
   ? Data
@@ -231,7 +231,7 @@ type OpaqueObject =
   | ArrayBuffer
   | ArrayBufferView;
 
-type ReplaceTemplate<Type, Definition, Data, Implementation> =
+export type ReplaceTemplate<Type, Definition, Data, Implementation> =
   Type extends TypeSlot<'definition', infer Key>
     ? Key extends keyof Definition
       ? Definition[Key]
@@ -264,13 +264,13 @@ type ReplaceTemplate<Type, Definition, Data, Implementation> =
                   }
                 : Type;
 
-type PropertiesTemplate<Config> = Config extends {
+export type PropertiesTemplate<Config> = Config extends {
   properties: (...arguments_: infer _Arguments) => infer Properties;
 }
   ? Properties
   : object;
 
-type DataPropertyTemplate<Config> = Config extends {
+export type DataPropertyTemplate<Config> = Config extends {
   data: { property: infer Property extends string };
 }
   ? { [Key in Property]: DataSlot }
@@ -337,7 +337,7 @@ type ImplementationArgument<Config, Definition, Data> =
     ? ImplementationArgumentWithDefinition<Argument, Definition, Data>
     : never;
 
-type ImplementationCallback<Config, Definition, Data> = (
+export type ImplementationCallback<Config, Definition, Data> = (
   argument: ImplementationArgument<Config, Definition, Data>,
 ) => string;
 
@@ -351,7 +351,7 @@ type PassedImplementationArgument<Config, Definition, Data> =
       : ReplaceTemplate<Argument, Definition, Data, never>
     : never;
 
-type PassedImplementationCallback<Config, Definition, Data> = (
+export type PassedImplementationCallback<Config, Definition, Data> = (
   argument: PassedImplementationArgument<Config, Definition, Data>,
 ) => string;
 
@@ -443,17 +443,17 @@ export type ImplementedErrorClass<Config, Definition, Input, Data> =
     >
   >;
 
-type ExtendsNever<Value, OnTrue, OnFalse> = [Value] extends [never]
+export type ExtendsNever<Value, OnTrue, OnFalse> = [Value] extends [never]
   ? OnTrue
   : OnFalse;
 
-type BuilderData<Data, InferredData> = ExtendsNever<Data, InferredData, Data>;
+export type BuilderData<Data, InferredData> = ExtendsNever<Data, InferredData, Data>;
 
-type DefaultBuilderData<Data> = ExtendsNever<Data, unknown, Data>;
+export type DefaultBuilderData<Data> = ExtendsNever<Data, unknown, Data>;
 
-type BuilderInput<Input, Data> = ExtendsNever<Input, Data, Input>;
+export type BuilderInput<Input, Data> = ExtendsNever<Input, Data, Input>;
 
-type Expand<Type> = Type extends (...arguments_: infer Arguments) => infer Result
+export type Expand<Type> = Type extends (...arguments_: infer Arguments) => infer Result
   ? (...arguments_: Arguments) => Result
   : Type;
 

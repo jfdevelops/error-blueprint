@@ -11,28 +11,30 @@ pnpm install --frozen-lockfile
 pnpm check
 ```
 
-`pnpm check` runs source type checking, Vitest, the ESM/CommonJS build, and
+`pnpm check` runs source type checking, Vitest, the package builds (ESM
+and CommonJS for the core, ESM only for the Effect adapter), and
 consumer/declaration compilation against the built package. Run it before
 submitting changes to public behavior or types.
 
 ## Repository layout
 
-- `src/create-error.ts`: runtime factory, validation, and invariant helpers.
-- `src/types.ts`: public contracts and inference machinery.
-- `src/index.ts`: package exports.
-- `test/create-error.test.ts`: runtime behavior.
-- `test/inference.test.ts`: TypeScript inference contracts.
-- `test/fixtures/`: built-package consumer and declaration checks.
+- `packages/create-error/`: the core package.
+  - `src/create-error.ts`: typed `createError` and `invariant` entry points.
+  - `src/family.ts`: runtime factory and validation.
+  - `src/types.ts`: public contracts and inference machinery.
+  - `src/internal.ts`: building blocks for adapters. Not a public API.
+- `packages/create-error-effect/`: the Effect adapter.
+- `packages/*/test/`: runtime, inference, and built-package checks.
 - `docs/`: usage guides and API reference.
 
 Useful focused commands are `pnpm typecheck`, `pnpm test`, `pnpm test:watch`,
 `pnpm build`, and `pnpm test:package`. Build before running package fixture
-checks. `pnpm dev` rebuilds the library in watch mode.
+checks. `pnpm dev` rebuilds the packages in watch mode.
 
 ## Managed project setup
 
 This existing library was adopted with `@jfdevelops/cli init`. `jfdevelops.json`
-records its target, enabled agents, skills, and managed files. `AGENTS.md` links
+records its targets, enabled agents, skills, and managed files. `AGENTS.md` links
 the applicable conventions; read them before making changes.
 
 ```sh

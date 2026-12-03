@@ -5,12 +5,17 @@
     "version": "0.9.0"
   },
   "project": {
-    "name": "@jfdevelops/create-error",
+    "name": "@jfdevelops/error-blueprint",
     "packageManager": "pnpm"
   },
   "targets": [
     {
-      "path": ".",
+      "path": "packages/create-error",
+      "kind": "library",
+      "options": {}
+    },
+    {
+      "path": "packages/create-error-effect",
       "kind": "library",
       "options": {}
     }
@@ -19,7 +24,7 @@
     {
       "name": "docs",
       "options": {
-        "package": ".",
+        "package": "packages/create-error",
         "name": "Create Error"
       }
     }
