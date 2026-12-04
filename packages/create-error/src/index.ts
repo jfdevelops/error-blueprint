@@ -1,5 +1,11 @@
 export { createError, invariant } from './create-error.js';
 export type {
+  ErrorConfigWithProperties,
+  ErrorConfigWithoutProperties,
+  ExactCreateErrorConfig,
+  SerializedCreateErrorConfig,
+} from './config.js';
+export type {
   BlueprintContext,
   BlueprintErrorTemplate,
   ConcreteErrorClass,

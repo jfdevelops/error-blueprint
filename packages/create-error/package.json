@@ -56,7 +56,7 @@
     "check": "pnpm typecheck && pnpm test && pnpm build && pnpm test:package",
     "dev": "tsdown --watch",
     "test": "vitest run",
-    "test:package": "tsc --noEmit -p test/fixtures/tsconfig.json && tsc -p test/fixtures/tsconfig.declarations.json",
+    "test:package": "tsc --noEmit -p test/fixtures/tsconfig.json && tsc -p test/fixtures/tsconfig.declarations.json && node test/fixtures/check-declarations.mjs",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"
   },

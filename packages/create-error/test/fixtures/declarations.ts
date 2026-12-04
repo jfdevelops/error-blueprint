@@ -53,6 +53,20 @@ export class JsonOnlyError extends createJsonOnlyError({ code: 'code' })
   .defineContext(z.string())
   .implement((context) => context) {}
 
+export const createPropertiesAndJsonError = createError({
+  definition: z.object({ code: z.string() }),
+  data: { property: 'context', resolve: ({ input }) => input },
+  message: ({ data, implementation }) => implementation(data),
+  properties: ({ definition }) => ({ code: definition.code }),
+  toJSON: (error) => ({ code: error.code, context: error.context }),
+});
+
+export class PropertiesAndJsonError extends createPropertiesAndJsonError({
+  code: 'code',
+})
+  .defineContext(z.string())
+  .implement((context) => context) {}
+
 export const createPropertiesOnlyError = createError({
   definition: z.object({ code: z.string() }),
   data: { property: 'context', resolve: ({ input }) => input },
