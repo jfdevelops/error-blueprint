@@ -1,5 +1,11 @@
 # @jfdevelops/create-error
 
+## 0.2.2
+
+### Patch Changes
+
+- e7ebca0: Add an internal entry point for adapter packages.
+
 ## 0.2.1
 
 ### Patch Changes
