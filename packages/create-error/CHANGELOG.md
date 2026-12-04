@@ -1,5 +1,11 @@
 # @jfdevelops/create-error
 
+## 0.2.3
+
+### Patch Changes
+
+- 2055479: Export configuration helper types used by inferred error factories so consumers can emit portable declarations without referencing private build paths.
+
 ## 0.2.2
 
 ### Patch Changes
