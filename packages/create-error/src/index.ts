@@ -6,6 +6,12 @@ export type {
   SerializedCreateErrorConfig,
 } from './config.js';
 export type {
+  ErrorSchema,
+  ErrorSchemaInput,
+  ErrorSchemaOutput,
+  ValidationFunction,
+} from './schema.js';
+export type {
   BlueprintContext,
   BlueprintErrorTemplate,
   ConcreteErrorClass,

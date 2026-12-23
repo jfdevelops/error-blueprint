@@ -5,8 +5,8 @@ order: 10
 ---
 
 `@jfdevelops/create-error` builds strongly typed error families from a shared
-blueprint. Configure the definition schema, constructor-data lifecycle, message,
-and optional properties once; concrete classes supply their own context schema
+blueprint. Configure the definition validation, constructor-data lifecycle, message,
+and optional properties once; concrete classes supply their own context validation
 and message implementation.
 
 ## Choose a blueprint
@@ -26,11 +26,12 @@ stack traces, subclass checks, and `cause`.
 
 1. Call `createError(blueprint)` to configure a family.
 2. Call the returned factory with a definition to capture validated metadata.
-3. Optionally select a context schema with `defineContext(schema)`.
+3. Optionally validate context with `defineContext(schema)`.
 4. Call `implement(callback)` to create an extendable class.
 5. Construct an instance with its context and optional native error options.
 
-Definitions and context use synchronous Standard Schema V1 validators. The
+Definitions and context each accept a synchronous Standard Schema V1 validator or
+a [validation function](guides/recipes.md#validate-without-a-schema-library). The
 package does not bundle a validator; the guides use Zod as an example.
 
 ## Next steps

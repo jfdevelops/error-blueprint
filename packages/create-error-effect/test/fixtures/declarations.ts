@@ -52,3 +52,13 @@ export const createMinimalOnlyError = createError({
 export class MinimalOnlyError extends createMinimalOnlyError({ _tag: 'MinimalOnlyError', code: 'code' })
   .defineContext(z.string())
   .implement((context) => context) {}
+
+export const createFunctionError = createError({
+  definition: (input: { code: string }) => ({ code: input.code }),
+  data: { property: 'context', resolve: ({ input }) => input },
+  message: ({ data, implementation }) => implementation(data),
+});
+
+export class FunctionError extends createFunctionError({ _tag: 'FunctionError', code: 'code' })
+  .defineContext((input: { id: string }) => ({ id: Number(input.id) }))
+  .implement(({ id }) => `${id}`) {}

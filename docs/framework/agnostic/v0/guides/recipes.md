@@ -10,6 +10,7 @@ In this guide you will:
 
 - Normalize constructor input.
 - Transform validated context.
+- Validate without a schema library.
 - Preserve causes and choose JSON fields.
 - Assert conditions with lazy error data.
 
@@ -77,6 +78,57 @@ class MissingSlugError extends createLookupError({ code: 'missingSlug' })
 
 new MissingSlugError('welcome');
 ```
+
+## Validate without a schema library
+
+Pass a function to `definition` or `defineContext` when you don't want to add a
+schema library to your bundle, for example inside another library. Return the
+validated value, or throw to reject the input.
+
+```ts
+import { createError } from '@jfdevelops/create-error';
+
+const createStorageError = createError({
+  definition: (input: { code: string }) => {
+    if (typeof input.code !== 'string') {
+      throw new TypeError('code must be a string');
+    }
+
+    return { code: input.code };
+  },
+  data: {
+    property: 'context',
+    resolve: ({ input }) => input,
+  },
+  message: ({ data, implementation }) => implementation(data),
+  properties: ({ definition }) => ({ code: definition.code }),
+});
+
+class MissingKeyError extends createStorageError({ code: 'missingKey' })
+  .defineContext((input: { key: string }) => {
+    if (typeof input.key !== 'string') {
+      throw new TypeError('key must be a string');
+    }
+
+    return { key: input.key };
+  })
+  .implement(({ key }) => `Key ${key} was not found`) {}
+
+const error = new MissingKeyError({ key: 'session' });
+error.context.key; // "session"
+```
+
+Annotate the function's parameter. Its type is the accepted input, and the return
+type is the validated value. The function must be synchronous, and a `definition`
+function must return an object. Errors it throws reach the caller unchanged.
+
+You can mix both styles, such as a function for `definition` and a schema for
+`defineContext`.
+
+> **Warning:** Return the validated value, not a pass or fail result. A
+> `defineContext` function that returns nothing stores `undefined`, and one that
+> returns `true` or `false` stores that boolean. A `definition` function that
+> does either throws a `TypeError`.
 
 ## Preserve a cause and serialize selected fields
 

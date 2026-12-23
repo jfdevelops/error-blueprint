@@ -13,8 +13,9 @@ pnpm add @jfdevelops/create-error-effect effect
 ```
 
 The package is ESM only. Bring any validation library that supports Standard
-Schema. Validation must be synchronous, and the definition schema must produce
-an object. The example below uses Zod:
+Schema, or pass your own validation function to `definition` and
+`defineContext`. Validation must be synchronous, and the definition must
+produce an object. The example below uses Zod:
 
 ```sh
 pnpm add zod
