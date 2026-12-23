@@ -6,12 +6,16 @@ export type {
   CreateErrorConfig,
   DataSlot,
   ErrorClassStatics,
+  ErrorSchema,
+  ErrorSchemaInput,
+  ErrorSchemaOutput,
   FamilyErrorClass,
   ImplementOptions,
   InvariantInput,
   ResolveContext,
   TypeSlot,
   typeSlot,
+  ValidationFunction,
 } from '@jfdevelops/create-error';
 export { createError } from './create-error.js';
 export type {

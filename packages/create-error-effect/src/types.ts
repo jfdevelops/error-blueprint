@@ -7,6 +7,9 @@ import type {
   DataPropertyTemplate,
   DefaultBuilderData,
   DefinitionInput,
+  ErrorSchema,
+  ErrorSchemaInput,
+  ErrorSchemaOutput,
   ExactDefinition,
   Expand,
   FamilyErrorClass,
@@ -17,7 +20,6 @@ import type {
   ReplaceTemplate,
   TypeSlot,
 } from '@jfdevelops/create-error/internal';
-import type { StandardSchemaV1 } from '@standard-schema/spec';
 import type { Effect, Pipeable } from 'effect';
 
 type IsUnion<Type, Member = Type> = Member extends unknown
@@ -91,7 +93,7 @@ export type ErrorInstance<
   JsonMethod<Config, Definition, Data, Implementation, Tag>;
 
 /** The instance type shared by every error in one family. */
-export type FamilyError<Schema extends StandardSchemaV1, Config> =
+export type FamilyError<Schema extends ErrorSchema, Config> =
   ErrorInstance<
     Config,
     ConcreteDefinition<Schema>,
@@ -151,24 +153,25 @@ export interface ErrorDefinitionBuilder<
   Tag extends string,
 > extends ImplementationBuilder<Config, Definition, Tag> {
   /**
-   * Validates and optionally transforms resolved data with a Standard Schema.
+   * Validates and optionally transforms resolved data with a Standard Schema or
+   * a validation function.
    */
-  defineContext<const ContextSchema extends StandardSchemaV1>(
+  defineContext<const ContextSchema extends ErrorSchema>(
     context: ContextSchema,
   ): ImplementationBuilder<
     Config,
     Definition,
     Tag,
-    StandardSchemaV1.InferInput<ContextSchema>,
-    StandardSchemaV1.InferOutput<ContextSchema>
+    ErrorSchemaInput<ContextSchema>,
+    ErrorSchemaOutput<ContextSchema>
   >;
 }
 
-type TaggedDefinition<Schema extends StandardSchemaV1> =
+type TaggedDefinition<Schema extends ErrorSchema> =
   DefinitionInput<Schema> & { readonly _tag: string };
 
 /** A callable factory for creating related, strongly typed Effect errors. */
-export type ErrorFamilyFactory<Schema extends StandardSchemaV1, Config> = {
+export type ErrorFamilyFactory<Schema extends ErrorSchema, Config> = {
   /**
    * Captures one concrete definition and its tag.
    *

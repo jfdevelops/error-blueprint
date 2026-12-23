@@ -32,8 +32,7 @@
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.mts",
   "dependencies": {
-    "@jfdevelops/create-error": "workspace:*",
-    "@standard-schema/spec": "1.1.0"
+    "@jfdevelops/create-error": "workspace:*"
   },
   "scripts": {
     "build": "tsdown",

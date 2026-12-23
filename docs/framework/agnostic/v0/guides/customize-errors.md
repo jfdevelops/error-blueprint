@@ -22,6 +22,9 @@ It must produce an object. Definition-derived properties use the parsed schema
 output type, so transformations affect both runtime values and public types.
 Use literal or enum schemas when values should be restricted.
 
+`definition` and `defineContext` also accept a function that returns the validated
+value. See [Validate without a schema library](recipes.md#validate-without-a-schema-library).
+
 ## Resolve constructor data
 
 `data.property` names the instance property holding resolved context.
@@ -35,9 +38,9 @@ For every instance, callbacks run in this order:
 3. `message`
 4. `properties`, if configured
 
-`defineContext(schema)` selects one synchronous context schema. Its input type
+`defineContext(schema)` selects one synchronous schema or validation function. Its input type
 describes constructor input, with inferred definition-injected fields omitted;
-its output type describes stored context. Without a schema, annotate the
+its output type describes stored context. Without `defineContext`, annotate the
 implementation's data parameter when inference needs help. That annotation adds
 static types without runtime validation.
 

@@ -246,3 +246,43 @@ describe('core behavior', () => {
     ).toThrow(InvalidFieldError);
   });
 });
+
+describe('validation functions', () => {
+  it('validates without a schema library', () => {
+    const createFunctionError = createError({
+      definition: (input: { code: string }) => {
+        expect(input).not.toHaveProperty('_tag');
+
+        return { code: input.code };
+      },
+      data: { property: 'context', resolve: ({ input }) => input },
+      message: ({ data, implementation }) => implementation({ context: data }),
+    });
+
+    class FunctionError extends createFunctionError({
+      _tag: 'FunctionError',
+      code: 'a',
+    })
+      .defineContext((input: { id: string }) => ({ id: Number(input.id) }))
+      .implement(({ code, context }) => `${code}: ${context.id}`) {}
+
+    const error = new FunctionError({ id: '1' });
+
+    expectTypeOf(error._tag).toEqualTypeOf<'FunctionError'>();
+    expectTypeOf(error.context).toEqualTypeOf<{ id: number }>();
+    expect(error).toMatchObject({ _tag: 'FunctionError', message: 'a: 1' });
+  });
+
+  it('rejects functions that claim the tag', () => {
+    const createTaggedError = createError({
+      // @ts-expect-error `_tag` belongs to the adapter
+      definition: (input: { code: string }) => ({ ...input, _tag: 'Claimed' }),
+      data: { property: 'context', resolve: ({ input }) => input },
+      message: () => 'message',
+    });
+
+    expect(() => createTaggedError({ _tag: 'A', code: 'a' })).toThrow(
+      'definition schema cannot produce "_tag"',
+    );
+  });
+});

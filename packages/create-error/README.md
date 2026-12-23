@@ -1,7 +1,8 @@
 # @jfdevelops/create-error
 
 Create strongly typed, configurable error families from any synchronous
-[Standard Schema](https://standardschema.dev/schema) object.
+[Standard Schema](https://standardschema.dev/schema) object or your own
+validation function.
 
 ## Install
 
@@ -11,6 +12,28 @@ pnpm add @jfdevelops/create-error
 
 Bring your own Standard Schema-compatible validation library, such as Zod,
 Valibot, or ArkType. `create-error` does not bundle one.
+
+To avoid a schema library entirely, pass a function that returns the validated
+value or throws. `definition` and `defineContext` both accept one:
+
+```ts
+import { createError } from '@jfdevelops/create-error';
+
+const createStorageError = createError({
+  definition: (input: { code: string }) => {
+    if (typeof input.code !== 'string') {
+      throw new TypeError('code must be a string');
+    }
+
+    return { code: input.code };
+  },
+  data: { property: 'context', resolve: ({ input }) => input },
+  message: ({ data, implementation }) => implementation(data),
+});
+```
+
+Annotate the parameter: it sets the accepted input type, and the return type
+sets the validated output type.
 
 ## Documentation
 
@@ -136,10 +159,10 @@ automatically, so implementations can read values such as `code` without the
 blueprint repeating them. Forwarding opaque data directly preserves its original
 scalar, tuple, object, or class-instance shape.
 
-The `definition` option must implement Standard Schema V1 and must produce an
-object. Validation runs when `factory(definition)` is called. Because class
-creation is synchronous, a schema whose `validate` method returns a promise or
-other thenable is rejected with a `TypeError`. `createError` also checks that
+The `definition` option must implement Standard Schema V1 or be a validation
+function, and must produce an object. Validation runs when `factory(definition)` is called. Because class
+creation is synchronous, a schema or function that returns a promise or other
+thenable is rejected with a `TypeError`. `createError` also checks that
 `data.resolve`, `message`, and any `properties` or `toJSON` options are
 functions.
 
@@ -266,9 +289,9 @@ new NotFoundError({ resource: 'user' }).name; // "NotFoundError"
 
 `data.resolve` can return any value: objects, scalars, tuples, unions, class
 instances, `null`, and `undefined` are all supported. When `defineContext` is
-used, its Standard Schema validates the resolved data, its input type determines
+used, its schema or function validates the resolved data, its input type determines
 the concrete error constructor input, and its output type is passed to the
-implementation and stored on the error. Without a context schema, the last
+implementation and stored on the error. Without `defineContext`, the last
 parameter of the consumer implementation determines those types.
 
 For each new error instance, callbacks run in this order:
@@ -278,7 +301,7 @@ For each new error instance, callbacks run in this order:
 3. `message`
 4. `properties`, when configured
 
-Exceptions thrown by a schema or callback are not wrapped. Native `Error`
+Exceptions thrown by a schema, validation function, or callback are not wrapped. Native `Error`
 behavior is preserved, including stack traces, subclass names, prototypes, and
 the optional `cause` passed as the second constructor argument.
 

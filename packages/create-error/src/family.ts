@@ -1,5 +1,6 @@
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 
+import type { ErrorSchema, ValidationFunction } from './schema.js';
 import type {
   CreateErrorConfig,
   ImplementOptions,
@@ -67,9 +68,20 @@ function includeDefinition(
   return { ...definition, ...argument };
 }
 
-function validateStandardSchema(schema: unknown, subject: string) {
+/** Callable Standard Schemas, such as ArkType types, are not plain functions. */
+function isValidationFunction(schema: unknown): schema is ValidationFunction {
+  return typeof schema === 'function' && !('~standard' in schema);
+}
+
+function validateSchema(schema: unknown, subject: string) {
+  if (isValidationFunction(schema)) {
+    return;
+  }
+
   if (!isObjectLike(schema)) {
-    throw new TypeError(`${subject} must be a Standard Schema object`);
+    throw new TypeError(
+      `${subject} must be a Standard Schema object or a validation function`,
+    );
   }
 
   const standard = Reflect.get(schema, '~standard') as unknown;
@@ -95,10 +107,10 @@ function validateCallback(value: unknown, subject: string, optional = false) {
 }
 
 function validateBlueprint(
-  config: CreateErrorConfig<StandardSchemaV1>,
+  config: CreateErrorConfig<ErrorSchema>,
   reservedProperties: ReadonlySet<PropertyKey>,
 ) {
-  validateStandardSchema(config.definition, 'definition');
+  validateSchema(config.definition, 'definition');
 
   if (!isObjectLike(config.data)) {
     throw new TypeError('data must be an object');
@@ -135,11 +147,17 @@ function formatIssuePath(path: StandardSchemaV1.Issue['path']) {
   return `${keys.map(String).join('.')}: `;
 }
 
-function parseSchema<Schema extends StandardSchemaV1>(
-  schema: Schema,
-  input: StandardSchemaV1.InferInput<Schema>,
-  subject: string,
-) {
+function parseSchema(schema: ErrorSchema, input: unknown, subject: string) {
+  if (isValidationFunction(schema)) {
+    const output = schema(input as never);
+
+    if (isPromiseLike(output)) {
+      throw new TypeError(`${subject} validation must be synchronous`);
+    }
+
+    return output;
+  }
+
   const result = schema['~standard'].validate(input);
 
   if (isPromiseLike(result)) {
@@ -157,10 +175,7 @@ function parseSchema<Schema extends StandardSchemaV1>(
   return result.value;
 }
 
-function parseDefinition<Schema extends StandardSchemaV1>(
-  schema: Schema,
-  definition: StandardSchemaV1.InferInput<Schema>,
-) {
+function parseDefinition(schema: ErrorSchema, definition: unknown) {
   const parsedDefinition = parseSchema(schema, definition, 'definition');
 
   if (!isObjectLike(parsedDefinition)) {
@@ -219,7 +234,7 @@ export function throwUnless<Input>(
 
 /** Creates the untyped runtime shared by every `createError` entry point. */
 export function createErrorFamily(
-  config: CreateErrorConfig<StandardSchemaV1>,
+  config: CreateErrorConfig<ErrorSchema>,
   adapter: ErrorFamilyAdapter = {},
 ) {
   const BaseError = adapter.BaseError ?? Error;
@@ -278,7 +293,7 @@ export function createErrorFamily(
     function createImplementation(
       implementation: RuntimeImplementation,
       options: ImplementOptions | undefined,
-      contextSchema?: StandardSchemaV1,
+      contextSchema?: ErrorSchema,
     ) {
       validateCallback(implementation, 'implementation');
 
@@ -364,10 +379,8 @@ export function createErrorFamily(
       return createImplementation(implementation, options);
     }
 
-    function defineContext<ContextSchema extends StandardSchemaV1>(
-      contextSchema: ContextSchema,
-    ) {
-      validateStandardSchema(contextSchema, 'context');
+    function defineContext(contextSchema: ErrorSchema) {
+      validateSchema(contextSchema, 'context');
 
       return {
         implement(

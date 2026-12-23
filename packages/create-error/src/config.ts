@@ -1,5 +1,4 @@
-import type { StandardSchemaV1 } from '@standard-schema/spec';
-
+import type { ErrorSchema, ErrorSchemaOutput } from './schema.js';
 import type {
   BlueprintContext,
   BlueprintErrorTemplate,
@@ -7,7 +6,7 @@ import type {
 } from './types.js';
 
 type ErrorConfigBody<
-  Schema extends StandardSchemaV1,
+  Schema extends ErrorSchema,
   DataConfig extends CreateErrorConfig<Schema>['data'],
   MessageCallback extends CreateErrorConfig<Schema>['message'],
 > = {
@@ -16,7 +15,7 @@ type ErrorConfigBody<
 };
 
 export type ErrorConfigWithProperties<
-  Schema extends StandardSchemaV1,
+  Schema extends ErrorSchema,
   DataConfig extends CreateErrorConfig<Schema>['data'],
   MessageCallback extends CreateErrorConfig<Schema>['message'],
   Properties extends object,
@@ -25,7 +24,7 @@ export type ErrorConfigWithProperties<
 };
 
 export type ErrorConfigWithoutProperties<
-  Schema extends StandardSchemaV1,
+  Schema extends ErrorSchema,
   DataConfig extends CreateErrorConfig<Schema>['data'],
   MessageCallback extends CreateErrorConfig<Schema>['message'],
 > = ErrorConfigBody<Schema, DataConfig, MessageCallback> & {
@@ -33,17 +32,17 @@ export type ErrorConfigWithoutProperties<
 };
 
 export type ExactCreateErrorConfig<
-  Schema extends StandardSchemaV1,
+  Schema extends ErrorSchema,
   Config extends object,
 > = {
   definition: Schema;
 } & Config &
-  (StandardSchemaV1.InferOutput<Schema> extends object
+  (ErrorSchemaOutput<Schema> extends object
     ? unknown
     : { definition: never });
 
 export type SerializedCreateErrorConfig<
-  Schema extends StandardSchemaV1,
+  Schema extends ErrorSchema,
   Config extends object,
   Json,
   ErrorFields = object,

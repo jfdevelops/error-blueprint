@@ -1,4 +1,8 @@
-import type { StandardSchemaV1 } from '@standard-schema/spec';
+import type {
+  ErrorSchema,
+  ErrorSchemaInput,
+  ErrorSchemaOutput,
+} from './schema.js';
 
 export declare const typeSlot: unique symbol;
 
@@ -10,17 +14,17 @@ export type TypeSlot<Kind extends string, Payload = never> = {
   };
 };
 
-export type DefinitionInput<Schema extends StandardSchemaV1> =
-  StandardSchemaV1.InferInput<Schema>;
+export type DefinitionInput<Schema extends ErrorSchema> =
+  ErrorSchemaInput<Schema>;
 
-type DefinitionOutput<Schema extends StandardSchemaV1> =
-  StandardSchemaV1.InferOutput<Schema>;
+type DefinitionOutput<Schema extends ErrorSchema> =
+  ErrorSchemaOutput<Schema>;
 
 export type ExactDefinition<Input, Definition> = Input extends object
   ? Definition & Record<Exclude<keyof Definition, keyof Input>, never>
   : Definition;
 
-type DefinitionTemplate<Schema extends StandardSchemaV1> =
+type DefinitionTemplate<Schema extends ErrorSchema> =
   DefinitionOutput<Schema> extends object
     ? {
         readonly [Key in keyof DefinitionOutput<Schema>]: DefinitionOutput<Schema>[Key] &
@@ -28,7 +32,7 @@ type DefinitionTemplate<Schema extends StandardSchemaV1> =
       }
     : never;
 
-export type ConcreteDefinition<Schema extends StandardSchemaV1> =
+export type ConcreteDefinition<Schema extends ErrorSchema> =
   DefinitionOutput<Schema> extends object
     ? {
         readonly [Key in keyof DefinitionOutput<Schema>]: DefinitionOutput<Schema>[Key];
@@ -44,11 +48,11 @@ type ImplementationSlot = TypeSlot<'implementation'> & {
 };
 
 /** Values available while an error instance is being created. */
-export interface BlueprintContext<Schema extends StandardSchemaV1> {
+export interface BlueprintContext<Schema extends ErrorSchema> {
   /** The parsed definition captured by the concrete error class. */
   definition: DefinitionTemplate<Schema>;
 
-  /** The resolved, and optionally schema-validated, constructor data. */
+  /** The resolved, and optionally validated, constructor data. */
   data: DataSlot;
 
   /**
@@ -62,7 +66,7 @@ export interface BlueprintContext<Schema extends StandardSchemaV1> {
 }
 
 /** Values available when resolving a concrete error's constructor input. */
-export interface ResolveContext<Schema extends StandardSchemaV1> {
+export interface ResolveContext<Schema extends ErrorSchema> {
   /** The parsed definition captured by the concrete error class. */
   definition: DefinitionTemplate<Schema>;
 
@@ -85,10 +89,24 @@ export interface ResolveContext<Schema extends StandardSchemaV1> {
  * } satisfies CreateErrorConfig<typeof definition>;
  * ```
  */
-export interface CreateErrorConfig<Schema extends StandardSchemaV1> {
+export interface CreateErrorConfig<Schema extends ErrorSchema> {
   /**
-   * A Standard Schema object that parses every concrete error definition.
+   * A Standard Schema object, or a function that returns the validated value,
+   * that parses every concrete error definition. A function rejects a
+   * definition by throwing.
+   *
    * Validation must be synchronous because class creation is synchronous.
+   *
+   * @example Validate without a schema library
+   * ```ts
+   * definition: (input: { code: string }) => {
+   *   if (typeof input.code !== 'string') {
+   *     throw new TypeError('code must be a string');
+   *   }
+   *
+   *   return { code: input.code };
+   * }
+   * ```
    */
   definition: Schema;
 
@@ -123,7 +141,7 @@ export interface CreateErrorConfig<Schema extends StandardSchemaV1> {
      *
      * This callback runs first. It can return the input unchanged, normalize
      * it, or add values from the concrete definition. Its result becomes the
-     * input to the optional context schema.
+     * input to the optional context validation.
      */
     resolve(context: ResolveContext<Schema>): unknown;
   };
@@ -403,7 +421,7 @@ export interface ErrorClassStatics {
  * Definition-derived fields use the schema's general output type, and the data
  * property is `unknown` because each concrete error types its own data.
  */
-export type FamilyError<Schema extends StandardSchemaV1, Config> =
+export type FamilyError<Schema extends ErrorSchema, Config> =
   InstanceProperties<
     Config,
     ConcreteDefinition<Schema>,
@@ -516,11 +534,13 @@ export interface ErrorDefinitionBuilder<
   Definition,
 > extends ImplementationBuilder<Config, Definition> {
   /**
-   * Validates and optionally transforms resolved data with a Standard Schema.
+   * Validates and optionally transforms resolved data with a Standard Schema or
+   * a validation function.
    *
-   * The schema's input becomes the concrete class's constructor input and its
-   * output becomes the stored data and implementation value. Validation must
-   * be synchronous. After selecting a schema, only `implement` is available.
+   * The input type becomes the concrete class's constructor input and the
+   * output becomes the stored data and implementation value. A function throws
+   * to reject the data. Validation must be synchronous. After this call, only
+   * `implement` is available.
    *
    * @example
    * ```ts
@@ -531,13 +551,13 @@ export interface ErrorDefinitionBuilder<
    * new MissingUserError({ userId: 'user_123' });
    * ```
    */
-  defineContext<const ContextSchema extends StandardSchemaV1>(
+  defineContext<const ContextSchema extends ErrorSchema>(
     context: ContextSchema,
   ): ImplementationBuilder<
     Config,
     Definition,
-    StandardSchemaV1.InferInput<ContextSchema>,
-    StandardSchemaV1.InferOutput<ContextSchema>
+    ErrorSchemaInput<ContextSchema>,
+    ErrorSchemaOutput<ContextSchema>
   >;
 }
 
@@ -547,7 +567,7 @@ export interface ErrorDefinitionBuilder<
  * Call it with a concrete definition to receive a builder, or use `.Error` as
  * the common base class for every error produced by this factory.
  */
-export type ErrorFamilyFactory<Schema extends StandardSchemaV1, Config> = {
+export type ErrorFamilyFactory<Schema extends ErrorSchema, Config> = {
   /**
    * Parses and captures a concrete definition. Definition-derived fields use
    * the schema's output type so transforms remain type-safe.

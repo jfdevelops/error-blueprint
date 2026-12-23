@@ -4,10 +4,12 @@ import {
   type CreateErrorConfig,
   type ErrorConfigWithoutProperties,
   type ErrorConfigWithProperties,
+  type ErrorSchema,
+  type ErrorSchemaInput,
+  type ErrorSchemaOutput,
   type ExactCreateErrorConfig,
   type SerializedCreateErrorConfig,
 } from '@jfdevelops/create-error/internal';
-import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { Effect } from 'effect';
 
 import type { ErrorFamilyFactory, TagSlot } from './types.js';
@@ -16,9 +18,9 @@ import { YieldableError } from './yieldable-error.js';
 type KeysOfUnion<Type> = Type extends unknown ? keyof Type : never;
 
 /** Rejects schemas that claim the adapter's `_tag` field. */
-type WithoutTag<Schema extends StandardSchemaV1> = '_tag' extends
-  | KeysOfUnion<StandardSchemaV1.InferInput<Schema>>
-  | KeysOfUnion<StandardSchemaV1.InferOutput<Schema>>
+type WithoutTag<Schema extends ErrorSchema> = '_tag' extends
+  | KeysOfUnion<ErrorSchemaInput<Schema>>
+  | KeysOfUnion<ErrorSchemaOutput<Schema>>
   ? { definition: never }
   : unknown;
 
@@ -48,7 +50,7 @@ function prepareDefinition(input: unknown) {
  * typed JSON serialization.
  */
 export function createError<
-  const Schema extends StandardSchemaV1,
+  const Schema extends ErrorSchema,
   const DataConfig extends CreateErrorConfig<Schema>['data'],
   const MessageCallback extends CreateErrorConfig<Schema>['message'],
   const Properties extends object,
@@ -65,7 +67,7 @@ export function createError<
 
 /** Creates a family of tagged Effect errors with typed JSON serialization. */
 export function createError<
-  const Schema extends StandardSchemaV1,
+  const Schema extends ErrorSchema,
   const DataConfig extends CreateErrorConfig<Schema>['data'],
   const MessageCallback extends CreateErrorConfig<Schema>['message'],
   Json,
@@ -100,19 +102,19 @@ export function createError<
  * ```
  */
 export function createError<
-  const Schema extends StandardSchemaV1,
+  const Schema extends ErrorSchema,
   const Config extends Omit<CreateErrorConfig<Schema>, 'definition'>,
 >(
   config: ExactCreateErrorConfig<Schema, Config> & WithoutTag<Schema>,
 ): ErrorFamilyFactory<Schema, typeof config>;
 export function createError<
-  const Schema extends StandardSchemaV1,
+  const Schema extends ErrorSchema,
   const Config extends Omit<CreateErrorConfig<Schema>, 'definition'>,
 >(
   config: ExactCreateErrorConfig<Schema, Config> & WithoutTag<Schema>,
 ): ErrorFamilyFactory<Schema, typeof config> {
   return createErrorFamily(
-    config as unknown as CreateErrorConfig<StandardSchemaV1>,
+    config as unknown as CreateErrorConfig<ErrorSchema>,
     { BaseError: YieldableError, prepareDefinition, reservedProperties },
   ) as unknown as ErrorFamilyFactory<Schema, typeof config>;
 }

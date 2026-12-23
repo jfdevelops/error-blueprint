@@ -1,5 +1,3 @@
-import type { StandardSchemaV1 } from '@standard-schema/spec';
-
 import type {
   ErrorConfigWithProperties,
   ErrorConfigWithoutProperties,
@@ -7,6 +5,7 @@ import type {
   SerializedCreateErrorConfig,
 } from './config.js';
 import { createErrorFamily, throwUnless } from './family.js';
+import type { ErrorSchema } from './schema.js';
 import type {
   CreateErrorConfig,
   ErrorFamilyFactory,
@@ -67,7 +66,7 @@ export function invariant<Condition, Input>(
  * ```
  */
 export function createError<
-  const Schema extends StandardSchemaV1,
+  const Schema extends ErrorSchema,
   const DataConfig extends CreateErrorConfig<Schema>['data'],
   const MessageCallback extends CreateErrorConfig<Schema>['message'],
   const Properties extends object,
@@ -109,7 +108,7 @@ export function createError<
  * ```
  */
 export function createError<
-  const Schema extends StandardSchemaV1,
+  const Schema extends ErrorSchema,
   const DataConfig extends CreateErrorConfig<Schema>['data'],
   const MessageCallback extends CreateErrorConfig<Schema>['message'],
   Json,
@@ -128,7 +127,10 @@ export function createError<
  * `message`, then `properties`. Parsed definition output and constructor data
  * are inferred without explicit generic arguments or `as const`.
  *
- * @param config Defines the family's schema, data lifecycle, message, and
+ * `definition` accepts a Standard Schema or a function that returns the
+ * validated definition.
+ *
+ * @param config Defines the family's validation, data lifecycle, message, and
  * optional public properties.
  * @returns A callable factory with a shared `.Error` base class.
  *
@@ -146,18 +148,18 @@ export function createError<
  * ```
  */
 export function createError<
-  const Schema extends StandardSchemaV1,
+  const Schema extends ErrorSchema,
   const Config extends Omit<CreateErrorConfig<Schema>, 'definition'>,
 >(
   config: ExactCreateErrorConfig<Schema, Config>,
 ): ErrorFamilyFactory<Schema, typeof config>;
 export function createError<
-  const Schema extends StandardSchemaV1,
+  const Schema extends ErrorSchema,
   const Config extends Omit<CreateErrorConfig<Schema>, 'definition'>,
 >(
   config: ExactCreateErrorConfig<Schema, Config>,
 ): ErrorFamilyFactory<Schema, typeof config> {
   return createErrorFamily(
-    config as CreateErrorConfig<StandardSchemaV1>,
+    config as CreateErrorConfig<ErrorSchema>,
   ) as unknown as ErrorFamilyFactory<Schema, typeof config>;
 }

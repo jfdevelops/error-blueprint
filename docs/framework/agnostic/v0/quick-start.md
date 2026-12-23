@@ -56,8 +56,8 @@ error instanceof createRequestError.Error; // true
 
 The definition is validated when `createRequestError({ code: 'missingUser' })`
 runs. Context is validated each time you construct an instance. Both schemas
-must validate synchronously. A validation failure throws a `TypeError` rather
-than creating a domain error.
+must validate synchronously. When a schema reports issues, a `TypeError` is
+thrown and no domain error is created.
 
 No generic arguments or `as const` assertions are required. Definition-derived
 fields follow the definition schema's output type, so `z.string()` gives
