@@ -1,10 +1,10 @@
 ---
 title: Recipes
-description: Normalize data, preserve causes, serialize errors, and assert conditions.
+description: Normalize data, preserve causes, serialize and report errors, and assert conditions.
 order: 20
 ---
 
-Use constructor normalization, context transformations, causes, serialization, and assertions to adapt errors to your application.
+Use constructor normalization, context transformations, causes, serialization, assertions, and error reporting to adapt errors to your application.
 
 In this guide you will:
 
@@ -12,7 +12,7 @@ In this guide you will:
 - Transform validated context.
 - Validate without a schema library.
 - Preserve causes and choose JSON fields.
-- Assert conditions with lazy error data.
+- Assert conditions and report errors to logs and traces.
 
 ## Normalize input with definition values
 
@@ -200,6 +200,47 @@ function requireConnection(connection: { id: string } | undefined) {
   return connection.id;
 }
 ```
+
+## Report errors at a boundary
+
+Creating an error does not log or trace it. Report errors where your application
+handles them, such as a request handler or job runner, so that errors your code
+catches and recovers from are not counted as failures.
+
+This example uses `createServiceError` from
+[Preserve a cause and serialize selected fields](#preserve-a-cause-and-serialize-selected-fields),
+your application's own `logger`, and the OpenTelemetry API:
+
+```ts
+import { SpanStatusCode, type Span } from '@opentelemetry/api';
+
+import { logger } from './logger.js';
+
+function reportError(error: unknown, span: Span) {
+  span.setStatus({ code: SpanStatusCode.ERROR });
+
+  if (createServiceError.is(error)) {
+    span.setAttribute('error.type', error.code);
+    logger.error({ ...error.toJSON(), stack: error.stack });
+
+    return;
+  }
+
+  span.setAttribute('error.type', '_OTHER');
+  logger.error(error);
+}
+```
+
+`createServiceError.is` matches every error in the family, so one check covers
+them all. Call `toJSON()` yourself, because some loggers serialize errors their
+own way and can include fields you left out. Add log-only fields such as `stack`
+to the logged object, not to `toJSON`, which also controls what clients receive.
+
+`_OTHER` is OpenTelemetry's fallback value for errors you have not classified.
+
+Group errors and label metrics by `code` or `name`. Messages and context can hold
+a different value for every error, which creates too many labels, and they can
+contain sensitive data.
 
 ## Next steps
 
