@@ -1,5 +1,13 @@
 # @jfdevelops/create-error-effect
 
+## 0.2.1
+
+### Patch Changes
+
+- 150bea2: Start stack traces from `invariant` at the calling code instead of inside the library.
+- Updated dependencies [150bea2]
+  - @jfdevelops/create-error@0.3.1
+
 ## 0.2.0
 
 ### Minor Changes
