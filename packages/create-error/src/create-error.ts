@@ -36,7 +36,7 @@ export function invariant<Condition, Input>(
   input: InvariantInput<Input>,
   options?: ErrorOptions,
 ): asserts condition {
-  throwUnless(ErrorClass, condition, input, options);
+  throwUnless(ErrorClass, condition, input, options, invariant);
 }
 
 /**

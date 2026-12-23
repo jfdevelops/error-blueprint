@@ -3,6 +3,16 @@ import { z } from 'zod';
 
 import { createError, invariant } from '../src/index.js';
 
+function getStackLines(callback: () => void) {
+  try {
+    callback();
+  } catch (error) {
+    return (error as Error).stack?.split('\n') ?? [];
+  }
+
+  throw new Error('expected the callback to throw');
+}
+
 describe('definition schema', () => {
   it('accepts a Standard Schema object and validates definitions', () => {
     const definition = z.object({
@@ -638,5 +648,51 @@ describe('standalone invariant', () => {
     expect((thrown as InstanceType<typeof CallbackError>).callback).toBe(
       handler,
     );
+  });
+
+  it('starts the stack trace at the caller', () => {
+    function callStandaloneInvariant() {
+      invariant(MissingResourceError, false, 'resource_123');
+    }
+
+    function callStaticInvariant() {
+      const ErrorClass: typeof MissingResourceError = MissingResourceError;
+
+      ErrorClass.invariant(false, 'resource_123');
+    }
+
+    for (const caller of [callStandaloneInvariant, callStaticInvariant]) {
+      const [header, firstFrame] = getStackLines(caller);
+
+      expect(header).toContain('resource_123 was not found');
+      expect(firstFrame).toContain(caller.name);
+    }
+  });
+
+  it('throws errors that freeze themselves', () => {
+    class FrozenError extends MissingResourceError {
+      constructor(resourceId: string) {
+        super(resourceId);
+        Object.freeze(this);
+      }
+    }
+
+    expect(() => invariant(FrozenError, false, 'resource_123')).toThrow(
+      FrozenError,
+    );
+  });
+
+  it('throws when the runtime cannot capture stack traces', () => {
+    const { captureStackTrace } = Error;
+
+    Reflect.set(Error, 'captureStackTrace', undefined);
+
+    try {
+      expect(() => invariant(MissingResourceError, false, 'id')).toThrow(
+        MissingResourceError,
+      );
+    } finally {
+      Error.captureStackTrace = captureStackTrace;
+    }
   });
 });

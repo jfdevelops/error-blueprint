@@ -216,11 +216,27 @@ function assignProperties(
   }
 }
 
+/** `captureStackTrace` is not available in every runtime. */
+type StackCapturingError = ErrorConstructor & {
+  captureStackTrace?(error: Error, caller: Function): void;
+};
+
+/** Starts the stack trace at the code that called `caller`, where supported. */
+function trimStackTrace(error: Error, caller: Function) {
+  const { captureStackTrace } = Error as StackCapturingError;
+
+  // Capturing throws on frozen errors, which would hide the original error.
+  if (typeof captureStackTrace === 'function' && Object.isExtensible(error)) {
+    captureStackTrace(error, caller);
+  }
+}
+
 export function throwUnless<Input>(
   ErrorClass: new (input: Input, options?: ErrorOptions) => Error,
   condition: unknown,
   input: InvariantInput<Input>,
   options: ErrorOptions | undefined,
+  caller: Function,
 ) {
   if (condition) {
     return;
@@ -229,7 +245,11 @@ export function throwUnless<Input>(
   const resolvedInput =
     typeof input === 'function' ? (input as () => Input)() : (input as Input);
 
-  throw new ErrorClass(resolvedInput, options);
+  const error = new ErrorClass(resolvedInput, options);
+
+  trimStackTrace(error, caller);
+
+  throw error;
 }
 
 /** Creates the untyped runtime shared by every `createError` entry point. */
@@ -252,7 +272,7 @@ export function createErrorFamily(
       input: InvariantInput<Input>,
       options?: ErrorOptions,
     ): asserts condition {
-      throwUnless(this, condition, input, options);
+      throwUnless(this, condition, input, options, FamilyError.invariant);
     }
 
     constructor(message: string, options?: ErrorOptions) {

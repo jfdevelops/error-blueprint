@@ -245,6 +245,31 @@ describe('core behavior', () => {
       invariant(InvalidFieldError, false, () => ({ field: 'email' })),
     ).toThrow(InvalidFieldError);
   });
+
+  it('starts invariant stack traces at the caller', () => {
+    function callStandaloneInvariant() {
+      invariant(InvalidFieldError, false, { field: 'email' });
+    }
+
+    function callStaticInvariant() {
+      InvalidFieldError.invariant(false, { field: 'email' });
+    }
+
+    for (const caller of [callStandaloneInvariant, callStaticInvariant]) {
+      let thrown: unknown;
+
+      try {
+        caller();
+      } catch (error) {
+        thrown = error;
+      }
+
+      const [header, firstFrame] = (thrown as Error).stack?.split('\n') ?? [];
+
+      expect(header).toContain('invalidField: email');
+      expect(firstFrame).toContain(caller.name);
+    }
+  });
 });
 
 describe('validation functions', () => {
