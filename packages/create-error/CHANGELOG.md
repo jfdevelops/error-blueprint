@@ -1,5 +1,11 @@
 # @jfdevelops/create-error
 
+## 0.3.0
+
+### Minor Changes
+
+- 5c3b1d0: Accept a validation function anywhere a Standard Schema is accepted, so libraries can validate errors without bundling a schema library.
+
 ## 0.2.3
 
 ### Patch Changes
