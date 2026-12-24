@@ -1,5 +1,11 @@
 # @jfdevelops/create-error
 
+## 0.3.1
+
+### Patch Changes
+
+- 150bea2: Start stack traces from `invariant` at the calling code instead of inside the library.
+
 ## 0.3.0
 
 ### Minor Changes
